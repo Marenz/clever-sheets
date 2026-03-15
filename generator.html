@@ -1230,6 +1230,10 @@ function render() {
   rScoring();
   rPending();
   persist();
+  // Update global Rules button label
+  const anyVisible = cfg.areas.some((_, i) => hintVisible[i] !== false);
+  const btn = document.getElementById('btn-hints');
+  if (btn) btn.textContent = anyVisible ? 'Hide rules' : 'Show rules';
 }
 
 function rResources() {
