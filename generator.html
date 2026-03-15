@@ -1,0 +1,1596 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#1a1a2e">
+<link rel="manifest" href="manifest.json">
+<title>Clever Sheets</title>
+<style>
+/* ============================================================
+   RESET & MOBILE-FIRST BASE
+   ============================================================ */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg: #1a1a2e;
+  --surface: #222;
+  --surface2: #2a2a3e;
+  --border: #444;
+  --text: #eee;
+  --text-dim: #999;
+  --text-muted: #666;
+  --accent: #4af;
+  --danger: #e44;
+  --success: #4c4;
+  --warning: #f80;
+  /* Cell size — the key touch-target variable */
+  --cell: 44px;
+  --cell-font: 16px;
+  --gap: 2px;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  min-height: 100dvh;
+  padding: 8px;
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 8px);
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  overflow-x: hidden;
+}
+
+/* ============================================================
+   CONTROLS
+   ============================================================ */
+.controls {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+  padding: 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.controls input[type="text"] {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 8px 10px;
+  border-radius: 6px;
+  font-size: 16px; /* prevents iOS zoom */
+  width: 100px;
+  font-family: monospace;
+}
+.controls button, .action-btn {
+  padding: 8px 14px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 14px;
+  cursor: pointer;
+  font-weight: 600;
+  touch-action: manipulation;
+  min-height: 40px;
+}
+.btn-generate { background: var(--accent); color: #000; border-color: var(--accent); }
+.btn-danger { background: var(--danger); color: #fff; border-color: var(--danger); }
+.btn-secondary { background: var(--surface2); color: var(--text); }
+.btn-share { background: var(--success); color: #fff; border-color: var(--success); }
+.seed-history {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 8px 6px;
+  border-radius: 6px;
+  font-size: 14px;
+  font-family: monospace;
+  min-height: 40px;
+  max-width: 120px;
+  cursor: pointer;
+}
+.seed-history:empty, .seed-history[data-empty] { display: none; }
+.seed-display {
+  font-family: monospace;
+  font-size: 11px;
+  color: var(--text-dim);
+  margin-left: auto;
+  word-break: break-all;
+}
+
+/* ============================================================
+   GAME SHEET
+   ============================================================ */
+#game-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* ============================================================
+   AREA SECTIONS
+   ============================================================ */
+.area-section {
+  border: 2px solid var(--border);
+  border-radius: 10px;
+  padding: 8px;
+}
+.area-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+  flex-wrap: wrap;
+}
+.area-name {
+  font-weight: 700;
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+.area-rule-hint {
+  font-size: 10px;
+  color: rgba(255,255,255,0.6);
+  flex: 1;
+  min-width: 100px;
+}
+.area-score {
+  font-size: 22px;
+  font-weight: 800;
+  margin-left: auto;
+}
+
+/* ============================================================
+   CELLS — large touch targets
+   ============================================================ */
+.cell-row {
+  display: flex;
+  align-items: center;
+  gap: var(--gap);
+}
+.cell-row + .cell-row { margin-top: var(--gap); }
+.arrow {
+  font-size: 8px;
+  opacity: 0.4;
+  flex-shrink: 0;
+  width: 8px;
+  text-align: center;
+}
+
+.cell {
+  width: var(--cell);
+  height: var(--cell);
+  min-width: var(--cell);
+  border: 2px solid;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: var(--cell-font);
+  cursor: pointer;
+  position: relative;
+  flex-shrink: 0;
+  transition: opacity 0.1s;
+  -webkit-tap-highlight-color: transparent;
+}
+.cell:active:not(.disabled):not(.filled):not(.checked) {
+  opacity: 0.7;
+}
+.cell.disabled {
+  opacity: 0.25;
+  cursor: default;
+}
+.cell.checked::after {
+  content: '✕';
+  font-size: 24px;
+  font-weight: 900;
+}
+
+.cell-sub {
+  position: absolute;
+  bottom: 1px;
+  right: 3px;
+  font-size: 9px;
+  font-weight: 700;
+  opacity: 0.7;
+}
+.cell-top {
+  position: absolute;
+  top: 0;
+  left: 3px;
+  font-size: 9px;
+  font-weight: 700;
+}
+
+/* ============================================================
+   BONUS INDICATORS
+   ============================================================ */
+.bonus-row {
+  display: flex;
+  gap: var(--gap);
+  margin-bottom: 2px;
+  min-height: 22px;
+  align-items: center;
+}
+.bonus-slot {
+  width: var(--cell);
+  min-width: var(--cell);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.bonus-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 20px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 0 3px;
+}
+
+/* ============================================================
+   GRID LAYOUT
+   ============================================================ */
+.cell-grid {
+  display: inline-grid;
+  gap: var(--gap);
+}
+
+/* ============================================================
+   COLUMN SCORES
+   ============================================================ */
+.col-scores {
+  display: flex;
+  gap: var(--gap);
+  margin-top: 4px;
+}
+.col-score {
+  width: var(--cell);
+  min-width: var(--cell);
+  text-align: center;
+  font-size: 13px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+.col-score.complete { text-shadow: 0 0 8px currentColor; }
+
+/* ============================================================
+   RESOURCES BAR
+   ============================================================ */
+.resources-bar {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 8px 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  margin-bottom: 8px;
+}
+.resource-group {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.resource-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-dim);
+  margin-right: 2px;
+}
+.resource-circle {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 2px solid var(--border);
+  background: var(--surface2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-size: 12px;
+  -webkit-tap-highlight-color: transparent;
+}
+.resource-circle:active { opacity: 0.7; }
+.resource-circle.used {
+  background: var(--text-dim);
+  border-color: var(--text-dim);
+  color: var(--bg);
+}
+
+/* ============================================================
+   SCORING FOOTER
+   ============================================================ */
+.scoring-footer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  padding: 10px 6px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  margin-top: 8px;
+}
+.score-item { text-align: center; min-width: 40px; }
+.score-item .s-label { font-size: 10px; color: var(--text-dim); }
+.score-item .s-value { font-size: 18px; font-weight: 700; }
+.score-op { font-size: 14px; color: var(--text-muted); }
+.score-total .s-value {
+  font-size: 26px;
+  color: #fff;
+  text-shadow: 0 0 10px rgba(255,255,255,0.3);
+}
+
+/* ============================================================
+   PENDING BONUSES TOAST
+   ============================================================ */
+.pending-toast {
+  position: fixed;
+  bottom: 12px;
+  left: 12px;
+  right: 12px;
+  background: var(--surface);
+  border: 2px solid var(--warning);
+  border-radius: 10px;
+  padding: 10px 14px;
+  z-index: 500;
+  font-size: 14px;
+  display: none;
+}
+.pending-toast.active { display: block; }
+.pending-toast h4 { color: var(--warning); margin-bottom: 4px; font-size: 13px; }
+.pending-item { padding: 4px 0; font-size: 14px; }
+.dismiss-btn {
+  background: var(--surface2);
+  color: var(--text);
+  border: 1px solid var(--border);
+  padding: 6px 14px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 13px;
+  margin-top: 6px;
+  min-height: 36px;
+}
+
+/* ============================================================
+   INPUT OVERLAY — bottom sheet on mobile
+   ============================================================ */
+.input-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.6);
+  z-index: 1000;
+  align-items: flex-end;
+  justify-content: center;
+}
+.input-overlay.active { display: flex; }
+.input-dialog {
+  background: var(--surface);
+  border-top: 2px solid var(--border);
+  border-radius: 16px 16px 0 0;
+  padding: 20px 16px;
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 20px);
+  text-align: center;
+  width: 100%;
+  max-width: 500px;
+}
+.input-dialog h3 {
+  margin-bottom: 14px;
+  font-size: 16px;
+  line-height: 1.3;
+}
+.dice-buttons {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.dice-btn {
+  width: 56px;
+  height: 56px;
+  border-radius: 12px;
+  border: 2px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 24px;
+  font-weight: 700;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.dice-btn:active:not(:disabled) { background: #444; }
+.dice-btn:disabled { opacity: 0.15; cursor: default; }
+.cancel-btn {
+  background: var(--surface2);
+  color: var(--text);
+  border: 1px solid var(--border);
+  padding: 12px 24px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 15px;
+  min-height: 44px;
+  width: 100%;
+  max-width: 200px;
+}
+
+/* ============================================================
+   BALANCE INFO (debug)
+   ============================================================ */
+.balance-info {
+  padding: 8px 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 10px;
+  color: var(--text-dim);
+  font-family: monospace;
+  line-height: 1.5;
+  white-space: pre;
+  overflow-x: auto;
+  display: none;
+  margin-bottom: 8px;
+}
+.balance-info.visible { display: block; }
+
+/* ============================================================
+   SHARE TOAST
+   ============================================================ */
+.share-toast {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background: var(--success);
+  color: #fff;
+  padding: 12px 24px;
+  border-radius: 8px;
+  font-size: 15px;
+  font-weight: 600;
+  z-index: 2000;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+.share-toast.show { opacity: 1; }
+
+/* ============================================================
+   DESKTOP TWEAKS (bigger screens get more room)
+   ============================================================ */
+@media (min-width: 600px) {
+  body { padding: 16px; display: flex; flex-direction: column; align-items: center; }
+  .controls, .resources-bar, #game-sheet, .scoring-footer, .balance-info {
+    max-width: 700px;
+    width: 100%;
+  }
+  .input-dialog {
+    border-radius: 16px;
+    margin-bottom: 10vh;
+  }
+  .input-overlay { align-items: center; }
+}
+</style>
+</head>
+<body>
+
+<div class="controls" id="controls">
+  <input type="text" id="seed-input" placeholder="seed" aria-label="Seed">
+  <select id="seed-history" class="seed-history" onchange="loadFromHistory(this.value)" aria-label="Recent seeds"></select>
+  <button class="btn-generate" onclick="doGenerate()">New</button>
+  <button class="btn-share" onclick="doShare()">Share</button>
+  <button class="btn-secondary" onclick="undo()">Undo</button>
+  <button class="btn-danger" onclick="resetPlay()">Reset</button>
+  <span class="seed-display" id="seed-display"></span>
+</div>
+
+<div class="balance-info" id="balance-info"></div>
+<div id="resources-bar" class="resources-bar"></div>
+<div id="game-sheet"></div>
+<div class="scoring-footer" id="scoring-footer"></div>
+
+<div class="pending-toast" id="pending-toast">
+  <h4>Pending Bonuses</h4>
+  <div id="pending-list"></div>
+  <button class="dismiss-btn" onclick="dismissBonuses()">Dismiss</button>
+</div>
+
+<div class="input-overlay" id="input-overlay">
+  <div class="input-dialog" id="input-dialog"></div>
+</div>
+
+<div class="share-toast" id="share-toast">Link copied!</div>
+
+<script>
+// ================================================================
+// SEEDED RNG (mulberry32)
+// ================================================================
+function mulberry32(seed) {
+  let s = seed | 0;
+  return function() {
+    s = (s + 0x6D2B79F5) | 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function hashString(str) {
+  let h = 0;
+  for (let i = 0; i < str.length; i++) {
+    h = ((h << 5) - h + str.charCodeAt(i)) | 0;
+  }
+  return Math.abs(h);
+}
+
+// ================================================================
+// ENUMS
+// ================================================================
+const CT = { // ConstraintType
+  NONE: 'none', SEQ: 'seq', SEQ_ROW: 'seq_row', FREE: 'free',
+  MIN: 'min', EXACT: 'exact', ASC: 'asc', DESC: 'desc', ODDEVEN: 'oddeven',
+};
+const IT = { WRITE: 'write', CHECK: 'check' }; // InputType
+const ST = { LOOKUP: 'lookup', SUM: 'sum', WSUM: 'wsum', COLCOMP: 'colcomp' }; // ScoringType
+const LT = { LINEAR: 'linear', GRID: 'grid' }; // LayoutType
+const BT = { REROLL: 'reroll', PLUS1: 'plus1', FOX: 'fox', FREE: 'free', EXTRA: 'extra' }; // BonusType
+
+// ================================================================
+// COLORS
+// ================================================================
+const COLORS = [
+  { name:'Yellow', bg:'#8a7d00', border:'#c8b400', text:'#ff0',  cBg:'#fff', cTx:'#333', cOn:'#c8b400', cOnTx:'#fff' },
+  { name:'Blue',   bg:'#0d3f73', border:'#1a6fc4', text:'#4af',  cBg:'#fff', cTx:'#333', cOn:'#1a6fc4', cOnTx:'#fff' },
+  { name:'Green',  bg:'#1a5c1a', border:'#2d8a2d', text:'#4c4',  cBg:'#fff', cTx:'#333', cOn:'#2d8a2d', cOnTx:'#fff' },
+  { name:'Orange', bg:'#8a4a06', border:'#d4710a', text:'#f80',  cBg:'#fff', cTx:'#333', cOn:'#d4710a', cOnTx:'#fff' },
+  { name:'Purple', bg:'#4a1a54', border:'#7b2d8a', text:'#c6f',  cBg:'#fff', cTx:'#333', cOn:'#7b2d8a', cOnTx:'#fff' },
+  { name:'Red',    bg:'#6a1a1a', border:'#c43030', text:'#f66',  cBg:'#fff', cTx:'#333', cOn:'#c43030', cOnTx:'#fff' },
+  { name:'Teal',   bg:'#1a5454', border:'#2d8a8a', text:'#4cc',  cBg:'#fff', cTx:'#333', cOn:'#2d8a8a', cOnTx:'#fff' },
+  { name:'Pink',   bg:'#5a1a4a', border:'#b44090', text:'#f8a',  cBg:'#fff', cTx:'#333', cOn:'#b44090', cOnTx:'#fff' },
+];
+
+// ================================================================
+// BALANCE-AWARE SCORING GENERATORS
+// ================================================================
+
+// Build a lookup table that reaches exactly `target` at index `n`
+// Shape is moderately back-loaded: later cells are worth more, but
+// not so extreme that one lucky streak dominates the entire score.
+function genLookupForBudget(rng, n, target) {
+  const raw = [0];
+  // Moderate back-loading (1.2 - 2.0).
+  // First half of cells gives ~35-45% of score.
+  // Old range (1.4-2.6) was too steep — it made high-fill areas
+  // (descending, odd_even) wildly overpowered compared to others.
+  const shape = 1.2 + rng() * 0.8;
+  for (let i = 1; i <= n; i++) {
+    raw.push(Math.pow(i / n, shape));
+  }
+  const table = raw.map(v => Math.round(v * target));
+  for (let i = 1; i <= n; i++) {
+    if (table[i] <= table[i-1]) table[i] = table[i-1] + 1;
+  }
+  return table;
+}
+
+// Compute acceptance rate for a set of constraints + cells
+function calcAcceptance(cons, cells) {
+  let acc = 1.0;
+  if (cons.includes(CT.MIN)) {
+    const avg = cells.reduce((s, c) => s + (c.threshold || 1), 0) / cells.length;
+    acc = (7 - avg) / 6;
+  }
+  // ASC/DESC: the raw per-cell probability is ~50%, but players choose
+  // WHICH die to assign here and WHEN to commit. Effective acceptance
+  // is higher than raw probability suggests. Use 0.65 instead of 0.5.
+  if (cons.includes(CT.ASC) || cons.includes(CT.DESC)) acc *= 0.65;
+  if (cons.includes(CT.ODDEVEN)) acc *= 0.5;
+  if (cons.includes(CT.EXACT)) {
+    const tgts = cells.filter(c => c.target != null).map(c => c.target);
+    if (tgts.length) {
+      // Probability that a given two-dice sum can be rolled.
+      // But players choose WHICH cell to mark from the entire grid,
+      // so effective acceptance is much higher than per-cell probability.
+      // Use the average per-cell probability boosted by choice factor.
+      const w = [0,0,1,2,3,4,5,6,5,4,3,2,1];
+      const perCell = tgts.reduce((s, t) => s + (w[t] || 0), 0) / tgts.length / 36;
+      // With N unchecked cells to choose from, the chance of matching
+      // at least one is roughly 1-(1-p)^N. We approximate with a
+      // moderate boost (players can pick the easiest cell each turn).
+      const choiceFactor = Math.min(3.0, 1 + Math.log(tgts.length) * 0.5);
+      acc = perCell * choiceFactor;
+    }
+  }
+  return Math.max(0.05, acc); // floor to avoid division issues
+}
+
+// ================================================================
+// AREA RECIPES
+// Recipes generate cells + constraints, but NOT scoring.
+// Scoring is generated separately by the budget system.
+// ================================================================
+const RECIPES = [
+  {
+    name: 'threshold',
+    it: IT.CHECK, lt: LT.LINEAR,
+    cons: [CT.SEQ, CT.MIN], st: ST.LOOKUP,
+    range: [9, 13],
+    gen(rng, n) {
+      // Thresholds cluster in the contested 3-5 range, with occasional
+      // easy (1-2) and hard (6) cells for rhythm.
+      // This means threshold areas compete with ascending/descending areas
+      // for the same mid-range dice.
+      const patterns = [
+        [1, 3, 4, 5, 3, 2, 4, 5, 6], // ramp-valley-ramp
+        [2, 3, 5, 4, 3, 5, 6, 4, 3],  // zigzag
+        [1, 2, 3, 4, 5, 1, 3, 4, 5, 6], // reset-ramp
+        [3, 4, 3, 5, 4, 3, 5, 6, 4],  // hover high
+      ];
+      const pat = patterns[Math.floor(rng() * patterns.length)];
+      const cells = [];
+      for (let i = 0; i < n; i++) cells.push({ threshold: pat[i % pat.length] });
+      return { cells, hint: 'Check cells left-to-right. Your die must show ≥ the number shown in the cell. You can only check the next unchecked cell.', reset: null };
+    },
+  },
+  {
+    name: 'ascending',
+    it: IT.WRITE, lt: LT.LINEAR,
+    cons: [CT.SEQ, CT.ASC], st: ST.LOOKUP,
+    range: [9, 12],
+    gen(rng, n) {
+      return { cells: Array.from({length: n}, () => ({})),
+        hint: 'Write die values left-to-right. Each value must be higher than the previous one. Writing a 6 resets the sequence — the next cell can be anything.', reset: 6 };
+    },
+  },
+  {
+    name: 'descending',
+    it: IT.WRITE, lt: LT.LINEAR,
+    cons: [CT.SEQ, CT.DESC], st: ST.LOOKUP,
+    range: [9, 12],
+    gen(rng, n) {
+      return { cells: Array.from({length: n}, () => ({})),
+        hint: 'Write die values left-to-right. Each value must be lower than the previous one. Writing a 1 resets the sequence — the next cell can be anything.', reset: 1 };
+    },
+  },
+  {
+    name: 'weighted',
+    it: IT.WRITE, lt: LT.LINEAR,
+    cons: [CT.SEQ], st: ST.WSUM,
+    range: [9, 12],
+    gen(rng, n) {
+      // Cells generated without scoring — multipliers are part of cells
+      const cells = [];
+      for (let i = 0; i < n; i++) {
+        // Start simple, add multipliers in later cells
+        const m = (i >= 2 && rng() < 0.3) ? (rng() < 0.5 ? 2 : 3) : 1;
+        cells.push({ multiplier: m, negative: rng() < 0.06 });
+      }
+      return { cells, hint: 'Write die values left-to-right. Your score is the sum of each value times its multiplier (shown as ×2, ×3 etc). Cells marked with − subtract instead of add.', reset: null };
+    },
+  },
+  {
+    name: 'simple_sum',
+    it: IT.WRITE, lt: LT.LINEAR,
+    cons: [CT.SEQ], st: ST.SUM,
+    range: [9, 12],
+    gen(rng, n) {
+      return { cells: Array.from({length: n}, () => ({})),
+        hint: 'Write any die value left-to-right. Your score is simply the sum of all entered values.', reset: null };
+    },
+  },
+  {
+    name: 'odd_even',
+    it: IT.WRITE, lt: LT.LINEAR,
+    cons: [CT.SEQ, CT.ODDEVEN], st: ST.LOOKUP,
+    range: [9, 12],
+    gen(rng, n) {
+      const startOdd = rng() < 0.5;
+      const cells = [];
+      for (let i = 0; i < n; i++) {
+        cells.push({ oddEven: ((i % 2 === 0) === startOdd) ? 'odd' : 'even' });
+      }
+      return { cells, hint: `Write die values left-to-right, alternating ${startOdd ? 'odd then even' : 'even then odd'}. Each cell shows whether it needs an odd or even number.`, reset: null };
+    },
+  },
+  {
+    name: 'target_grid',
+    it: IT.CHECK, lt: LT.GRID,
+    cons: [CT.FREE, CT.EXACT], st: ST.LOOKUP,
+    range: [12, 18],
+    gen(rng, n) {
+      const rows = 3 + Math.floor(rng() * 2); // 3-4
+      const cols = Math.min(6, Math.round(n / rows));
+      const cells = [];
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const pre = (r === c && rows === cols) ? rng() < 0.6 : false;
+          cells.push({ target: pre ? null : (2 + Math.floor(rng()*11)), preMarked: pre, row: r, col: c });
+        }
+      }
+      return { cells, layout: { type: LT.GRID, rows, cols },
+        hint: 'Check any cell in any order. You need two dice whose sum equals the number shown in the cell. Pre-marked cells (✗) are already filled for you.', reset: null };
+    },
+  },
+  {
+    name: 'column_grid',
+    it: IT.WRITE, lt: LT.GRID,
+    cons: [CT.SEQ_ROW], st: ST.COLCOMP,
+    range: [12, 18],
+    gen(rng, n) {
+      // 3-4 rows, max 6 columns (fits on phone: 6×46px = 276px)
+      const rows = 3 + Math.floor(rng() * 2); // 3-4
+      const cols = Math.min(6, Math.round(n / rows));
+      const cells = [];
+      for (let r = 0; r < rows; r++)
+        for (let c = 0; c < cols; c++)
+          cells.push({ row: r, col: c });
+      return { cells, layout: { type: LT.GRID, rows, cols },
+        hint: 'Write die values in each row from left to right. You score points for each fully completed column — the point value is shown below each column.', reset: null };
+    },
+  },
+];
+
+// ================================================================
+// SCORING GENERATION — budget-aware
+// ================================================================
+// Given a recipe's scoring type, cells, and a target max score,
+// produce the scoring config that hits that budget.
+function genScoring(rng, st, cells, layout, targetMax) {
+  if (st === ST.LOOKUP) {
+    return { type: ST.LOOKUP, table: genLookupForBudget(rng, cells.length, targetMax) };
+  }
+  if (st === ST.SUM) {
+    // SUM scoring: max = n × 6. We can't change that directly,
+    // so we wrap it as a lookup with a scaling factor baked in.
+    // Actually, let's keep SUM pure but document the natural max.
+    // The budget system will pick cell counts that fit.
+    return { type: ST.SUM };
+  }
+  if (st === ST.WSUM) {
+    // WSUM: max = Σ(6 × mult_i). We tune multipliers to hit budget.
+    const currentMax = cells.reduce((s, c) => s + 6 * (c.multiplier || 1) * (c.negative ? -1 : 1), 0);
+    if (currentMax > 0 && Math.abs(currentMax - targetMax) > 5) {
+      // Scale multipliers proportionally
+      const scale = targetMax / currentMax;
+      for (const c of cells) {
+        if (c.multiplier && c.multiplier > 1) {
+          c.multiplier = Math.max(1, Math.round(c.multiplier * scale));
+        }
+      }
+    }
+    return { type: ST.WSUM };
+  }
+  if (st === ST.COLCOMP && layout && layout.type === LT.GRID) {
+    // Distribute targetMax across columns with ascending values
+    const cols = layout.cols;
+    const colScores = [];
+    // Give each column a share, weighted toward later columns
+    let totalWeight = 0;
+    const weights = [];
+    for (let c = 0; c < cols; c++) {
+      const w = 1 + c * (0.3 + rng() * 0.5);
+      weights.push(w);
+      totalWeight += w;
+    }
+    let assigned = 0;
+    for (let c = 0; c < cols; c++) {
+      const share = Math.round(targetMax * weights[c] / totalWeight);
+      colScores.push(Math.max(2, share));
+      assigned += colScores[c];
+    }
+    // Adjust last column to hit target exactly
+    colScores[cols - 1] += (targetMax - assigned);
+    if (colScores[cols - 1] < 2) colScores[cols - 1] = 2;
+    return { type: ST.COLCOMP, colScores };
+  }
+  // Fallback
+  return { type: ST.LOOKUP, table: genLookupForBudget(rng, cells.length, targetMax) };
+}
+
+// ================================================================
+// BONUS GENERATION — guaranteed connectivity
+// ================================================================
+function genBonuses(rng, areas) {
+  const N = areas.length;
+
+  // Phase 1: structural guarantees
+  // - Round-robin cross-area links: area i → area (i+1) % N
+  // - Guarantees every area both gives and receives a free entry
+  const crossLinks = [];
+  for (let i = 0; i < N; i++) {
+    crossLinks.push({ from: i, targetArea: (i + 1) % N });
+  }
+
+  // Phase 2: guarantee 2-3 foxes total across the sheet.
+  // Foxes are the primary friction mechanic — they punish neglecting
+  // any area, creating tension against the back-loaded scoring curves
+  // that reward going deep. Place them in different areas.
+  const foxCount = 2 + (rng() < 0.4 ? 1 : 0); // 2 or 3 foxes
+  const foxAreas = [];
+  const foxCandidates = [...Array(N).keys()];
+  for (let f = 0; f < foxCount; f++) {
+    if (!foxCandidates.length) break;
+    const idx = Math.floor(rng() * foxCandidates.length);
+    foxAreas.push(foxCandidates.splice(idx, 1)[0]);
+  }
+
+  // Phase 3: for each area, place all bonuses
+  for (let i = 0; i < N; i++) {
+    const a = areas[i];
+    const cellCount = a.cells.length;
+    const bonuses = [];
+    const usedPos = new Set();
+
+    function pickPos() {
+      // Prefer positions in the back half — makes bonuses a reward for
+      // pushing deeper, adding to the depth-vs-breadth tension
+      let pos, att = 0;
+      do {
+        const bias = rng() * rng(); // skews toward 1.0 (back of row)
+        pos = 1 + Math.floor(bias * (cellCount - 1));
+        att++;
+      } while (usedPos.has(pos) && att < 30);
+      if (usedPos.has(pos)) return -1;
+      usedPos.add(pos);
+      return pos;
+    }
+
+    // Place guaranteed cross-area link
+    const myLinks = crossLinks.filter(g => g.from === i);
+    for (const g of myLinks) {
+      const pos = pickPos();
+      if (pos >= 0) bonuses.push({ position: pos, type: BT.FREE, targetArea: g.targetArea });
+    }
+
+    // Place guaranteed fox (if this area was chosen)
+    if (foxAreas.includes(i)) {
+      const pos = pickPos();
+      if (pos >= 0) bonuses.push({ position: pos, type: BT.FOX });
+    }
+
+    // Place 1-2 more bonuses
+    const extra = 1 + Math.floor(rng() * 2);
+    for (let b = 0; b < extra; b++) {
+      const pos = pickPos();
+      if (pos < 0) continue;
+      const r = rng();
+      if (r < 0.3) {
+        bonuses.push({ position: pos, type: BT.REROLL });
+      } else if (r < 0.55) {
+        bonuses.push({ position: pos, type: BT.PLUS1 });
+      } else {
+        // More cross-area links — these create cascade chains:
+        // filling area A triggers area B which triggers area C...
+        let ta; do { ta = Math.floor(rng() * N); } while (ta === i);
+        bonuses.push({ position: pos, type: BT.FREE, targetArea: ta });
+      }
+    }
+
+    bonuses.sort((a, b) => a.position - b.position);
+    a.bonuses = bonuses;
+  }
+}
+
+// ================================================================
+// SHEET GENERATOR — budget-first approach
+// ================================================================
+function generateSheet(seed) {
+  const rng = mulberry32(seed);
+  const N = 5;
+
+  // 1. Pick target expected score per area
+  //    Total game score in GSC is ~200-350. With 5 areas that's ~40-70 each.
+  //    We pick a target and add ±15% variance for interest.
+  const baseTarget = 55 + Math.floor(rng() * 20); // 55-74
+  const areaTargets = [];
+  for (let i = 0; i < N; i++) {
+    const variance = 0.85 + rng() * 0.30; // 0.85 - 1.15
+    areaTargets.push(Math.round(baseTarget * variance));
+  }
+
+  // 2. Pick unique recipes and colors
+  const usedR = new Set();
+  const avail = [...Array(COLORS.length).keys()];
+  const colorIdx = [];
+  for (let i = 0; i < N; i++) {
+    const ci = Math.floor(rng() * avail.length);
+    colorIdx.push(avail.splice(ci, 1)[0]);
+  }
+
+  const areas = [];
+  for (let i = 0; i < N; i++) {
+    let ri, att = 0;
+    do { ri = Math.floor(rng() * RECIPES.length); att++; }
+    while (usedR.has(ri) && att < 20);
+    usedR.add(ri);
+
+    const recipe = RECIPES[ri];
+    const n = recipe.range[0] + Math.floor(rng() * (recipe.range[1] - recipe.range[0] + 1));
+    const g = recipe.gen(rng, n);
+
+    // 3. Compute acceptance rate for this area's constraints + cells
+    const acceptance = calcAcceptance(recipe.cons, g.cells);
+
+    // 4. Compute max score budget:
+    //    expectedScore ≈ maxScore × acceptance × fillFactor
+    //    We want expectedScore ≈ areaTargets[i]
+    //    fillFactor is ~0.6 (players fill ~60% of cells on average with bonuses/rerolls)
+    //    So: maxScore = targetExpected / (acceptance × 0.6)
+    const fillFactor = 0.55 + rng() * 0.1; // 0.55-0.65
+    let maxBudget = Math.round(areaTargets[i] / (acceptance * fillFactor));
+    // Clamp to reasonable range. Upper bound must be high enough that
+    // low-acceptance recipes (target_grid ~9%) can still reach their
+    // expected score target. Old cap of 150 was far too low.
+    maxBudget = Math.max(30, Math.min(300, maxBudget));
+
+    // For SUM type: max is locked to n*6, so adjust n if needed
+    if (recipe.st === ST.SUM) {
+      // n*6 should ≈ maxBudget, but n is already chosen. Accept natural max.
+      // The variance is part of the game's texture.
+      maxBudget = n * 6; // just use natural max
+    }
+
+    // 5. Generate scoring to hit the budget
+    const layout = g.layout || { type: LT.LINEAR, count: g.cells.length };
+    const scoring = genScoring(rng, recipe.st, g.cells, layout, maxBudget);
+
+    areas.push({
+      id: i, color: COLORS[colorIdx[i]], recipeName: recipe.name,
+      inputType: recipe.it, layout,
+      constraints: recipe.cons, scoring,
+      cells: g.cells, bonuses: [], // filled by genBonuses below
+      resetValue: g.reset, ruleHint: g.hint,
+    });
+  }
+
+  // 6. Generate connected bonus graph
+  genBonuses(rng, areas);
+
+  return {
+    seed, areas,
+    resources: { rerolls: 5 + Math.floor(rng()*3), plusOnes: 5 + Math.floor(rng()*3) },
+  };
+}
+
+// ================================================================
+// PLAY STATE
+// ================================================================
+let cfg = null, state = null, hist = [];
+
+function initState(c) {
+  return {
+    areas: c.areas.map(a => ({
+      values: new Array(a.cells.length).fill(a.inputType === IT.CHECK ? false : null),
+    })),
+    rerolls: new Array(c.resources.rerolls).fill(false),
+    plusOnes: new Array(c.resources.plusOnes).fill(false),
+    foxes: 0,
+    pending: [],
+  };
+}
+
+function snap() {
+  hist.push(JSON.stringify(state));
+  if (hist.length > 50) hist.shift();
+  persist();
+}
+
+function undo() {
+  if (!hist.length) return;
+  state = JSON.parse(hist.pop());
+  render();
+  persist();
+}
+
+// ================================================================
+// VALIDATION
+// ================================================================
+function canAct(ai, ci) {
+  const a = cfg.areas[ai], s = state.areas[ai], cell = a.cells[ci];
+  if (cell.preMarked) return false;
+  if (a.inputType === IT.CHECK ? s.values[ci] === true : s.values[ci] !== null) return false;
+  if (a.constraints.includes(CT.SEQ) && ci > 0) {
+    const p = s.values[ci-1];
+    if (a.inputType === IT.CHECK ? p === false : p === null) return false;
+  }
+  if (a.constraints.includes(CT.SEQ_ROW) && a.layout.type === LT.GRID) {
+    const { row, col } = cell;
+    if (col > 0) {
+      const li = a.cells.findIndex(c => c.row === row && c.col === col - 1);
+      if (li >= 0 && s.values[li] === null) return false;
+    }
+  }
+  return true;
+}
+
+function validVals(ai, ci) {
+  const a = cfg.areas[ai], s = state.areas[ai], cell = a.cells[ci];
+  let v = [1,2,3,4,5,6];
+  if (a.constraints.includes(CT.MIN) && cell.threshold)
+    v = v.filter(x => x >= cell.threshold);
+  if (a.constraints.includes(CT.ASC) && ci > 0) {
+    const p = s.values[ci-1];
+    if (p !== null && p !== a.resetValue) v = v.filter(x => x > p);
+  }
+  if (a.constraints.includes(CT.DESC) && ci > 0) {
+    const p = s.values[ci-1];
+    if (p !== null && p !== a.resetValue) v = v.filter(x => x < p);
+  }
+  if (a.constraints.includes(CT.ODDEVEN) && cell.oddEven) {
+    v = v.filter(x => cell.oddEven === 'odd' ? x % 2 === 1 : x % 2 === 0);
+  }
+  return v;
+}
+
+// ================================================================
+// SCORING
+// ================================================================
+function areaScore(ai) {
+  const a = cfg.areas[ai], s = state.areas[ai], sc = a.scoring;
+  if (sc.type === ST.LOOKUP) {
+    let count = 0;
+    for (let i = 0; i < s.values.length; i++) {
+      if (a.cells[i].preMarked) { count++; continue; }
+      if (a.inputType === IT.CHECK ? s.values[i] === true : s.values[i] !== null) count++;
+    }
+    return (sc.table && sc.table[count]) || 0;
+  }
+  if (sc.type === ST.SUM) return s.values.reduce((x, v) => x + (v || 0), 0);
+  if (sc.type === ST.WSUM) {
+    let t = 0;
+    for (let i = 0; i < s.values.length; i++) {
+      if (s.values[i] !== null)
+        t += s.values[i] * (a.cells[i].multiplier || 1) * (a.cells[i].negative ? -1 : 1);
+    }
+    return Math.max(0, t);
+  }
+  if (sc.type === ST.COLCOMP && a.layout.type === LT.GRID) {
+    let t = 0;
+    const { rows, cols } = a.layout;
+    for (let c = 0; c < cols; c++) {
+      let ok = true;
+      for (let r = 0; r < rows; r++) {
+        const idx = a.cells.findIndex(cl => cl.row === r && cl.col === c);
+        if (idx < 0 || s.values[idx] === null) { ok = false; break; }
+      }
+      if (ok) t += (sc.colScores[c] || 0);
+    }
+    return t;
+  }
+  return 0;
+}
+
+// ================================================================
+// BONUS TRIGGERS
+// ================================================================
+function firebonus(b) {
+  if (!b) return;
+  if (b.type === BT.REROLL) {
+    for (let i = 0; i < state.rerolls.length; i++)
+      if (state.rerolls[i]) { state.rerolls[i] = false; return; }
+  }
+  if (b.type === BT.PLUS1) {
+    for (let i = 0; i < state.plusOnes.length; i++)
+      if (state.plusOnes[i]) { state.plusOnes[i] = false; return; }
+  }
+  if (b.type === BT.FOX) state.foxes++;
+  if (b.type === BT.FREE) {
+    const tn = cfg.areas[b.targetArea]?.color.name || '?';
+    state.pending.push({ label: `Free ${tn} entry`, targetArea: b.targetArea });
+  }
+  if (b.type === BT.EXTRA) state.pending.push({ label: 'Extra turn' });
+}
+
+function dismissBonuses() { state.pending = []; render(); persist(); }
+
+// ================================================================
+// INPUT DIALOG
+// ================================================================
+function showDlg(title, opts, cb) {
+  const ov = document.getElementById('input-overlay');
+  const dlg = document.getElementById('input-dialog');
+  let h = `<h3>${title}</h3><div class="dice-buttons">`;
+  opts.forEach(o => {
+    h += `<button class="dice-btn" data-v="${o.value}" ${o.disabled ? 'disabled' : ''}>${o.label}</button>`;
+  });
+  h += `</div><button class="cancel-btn" id="dlg-x">Cancel</button>`;
+  dlg.innerHTML = h;
+  ov.classList.add('active');
+  dlg.querySelectorAll('.dice-btn:not(:disabled)').forEach(b => {
+    b.addEventListener('click', () => { ov.classList.remove('active'); cb(parseInt(b.dataset.v)); });
+  });
+  document.getElementById('dlg-x').addEventListener('click', () => ov.classList.remove('active'));
+  // Close on backdrop tap
+  ov.addEventListener('click', e => { if (e.target === ov) ov.classList.remove('active'); }, { once: true });
+}
+
+// ================================================================
+// CELL CLICK
+// ================================================================
+// Check if area has a pending free entry bonus
+function hasFreeEntry(ai) {
+  return state.pending.findIndex(b => b.targetArea === ai) >= 0;
+}
+
+// Consume (remove) the first pending free entry for this area
+function consumeFreeEntry(ai) {
+  const idx = state.pending.findIndex(b => b.targetArea === ai);
+  if (idx >= 0) state.pending.splice(idx, 1);
+}
+
+function clickCell(ai, ci) {
+  if (!canAct(ai, ci)) return;
+  const a = cfg.areas[ai], cell = a.cells[ci];
+  const free = hasFreeEntry(ai);
+
+  if (a.inputType === IT.CHECK) {
+    if (free) {
+      // Free entry: skip validation, just check it
+      doCheck(ai, ci, true);
+    } else if (a.constraints.includes(CT.EXACT) && cell.target != null) {
+      showDlg(`Need sum = ${cell.target}`, [{ value: 1, label: '✓' }], () => { doCheck(ai, ci, false); });
+    } else if (a.constraints.includes(CT.MIN)) {
+      showDlg(`Need die ≥ ${cell.threshold}`, [{ value: 1, label: '✓' }], () => { doCheck(ai, ci, false); });
+    } else {
+      doCheck(ai, ci, false);
+    }
+  } else {
+    if (free) {
+      // Free entry: all values valid, no constraints
+      const opts = [1,2,3,4,5,6].map(v => ({ value: v, label: ''+v, disabled: false }));
+      showDlg(`FREE ${a.color.name} entry`, opts, v => { doWrite(ai, ci, v, true); });
+    } else {
+      const vv = validVals(ai, ci);
+      const opts = [1,2,3,4,5,6].map(v => ({ value: v, label: ''+v, disabled: !vv.includes(v) }));
+      let t = a.color.name;
+      if (cell.multiplier > 1) t += ` (×${cell.multiplier})`;
+      if (cell.oddEven) t += ` (${cell.oddEven})`;
+      showDlg(t, opts, v => { doWrite(ai, ci, v, false); });
+    }
+  }
+}
+
+function doCheck(ai, ci, usedFree) {
+  snap();
+  state.areas[ai].values[ci] = true;
+  if (usedFree) consumeFreeEntry(ai);
+  for (const b of cfg.areas[ai].bonuses) if (b.position === ci) firebonus(b);
+  render();
+}
+
+function doWrite(ai, ci, val, usedFree) {
+  snap();
+  state.areas[ai].values[ci] = val;
+  if (usedFree) consumeFreeEntry(ai);
+  for (const b of cfg.areas[ai].bonuses) if (b.position === ci) firebonus(b);
+  render();
+}
+
+// ================================================================
+// RENDERING
+// ================================================================
+function render() {
+  if (!cfg || !state) return;
+  rResources();
+  rAreas();
+  rScoring();
+  rPending();
+}
+
+function rResources() {
+  const el = document.getElementById('resources-bar');
+  let h = '<div class="resource-group"><span class="resource-label">🔄</span>';
+  state.rerolls.forEach((u, i) => {
+    h += `<div class="resource-circle ${u?'used':''}" onclick="snap();state.rerolls[${i}]=!state.rerolls[${i}];render()">${u?'✕':''}</div>`;
+  });
+  h += '</div><div class="resource-group"><span class="resource-label" style="color:var(--success)">+1</span>';
+  state.plusOnes.forEach((u, i) => {
+    h += `<div class="resource-circle ${u?'used':''}" onclick="snap();state.plusOnes[${i}]=!state.plusOnes[${i}];render()">${u?'✕':''}</div>`;
+  });
+  h += `</div><div class="resource-group"><span class="resource-label" style="color:#f44">🦊 ×${state.foxes}</span></div>`;
+  el.innerHTML = h;
+}
+
+function rAreas() {
+  const el = document.getElementById('game-sheet');
+  let h = '';
+  for (let ai = 0; ai < cfg.areas.length; ai++) {
+    const a = cfg.areas[ai], sc = areaScore(ai);
+    const free = hasFreeEntry(ai);
+    // Highlight border with pulsing glow when a free entry is available
+    const glow = free ? `box-shadow:0 0 12px 3px ${a.color.border};` : '';
+    const freeLabel = free ? ' — FREE ENTRY!' : '';
+    h += `<div class="area-section" id="area-${ai}" style="border-color:${a.color.border};background:${a.color.bg};${glow}">`;
+    h += `<div class="area-header">`;
+    h += `<span class="area-name" style="color:${a.color.text}">${a.color.name}${freeLabel}</span>`;
+    h += `<span class="area-rule-hint">${a.ruleHint}</span>`;
+    h += `<span class="area-score" style="color:${a.color.text}">${sc}</span></div>`;
+    h += a.layout.type === LT.GRID ? rGrid(a, ai) : rLinear(a, ai);
+    h += '</div>';
+  }
+  el.innerHTML = h;
+}
+
+function rLinear(a, ai) {
+  const n = a.cells.length;
+  // Split into chunks that fit on screen.
+  // Cell=44px + arrow=8px + gap=2px ≈ 54px per cell.
+  // On a 375px phone with 16px padding, usable ≈ 343px → ~6 cells per row.
+  // We compute based on actual viewport to be safe.
+  const vw = window.innerWidth - 36; // padding + section padding
+  const perCell = 54; // cell + arrow + gap
+  const maxPerRow = Math.max(4, Math.floor(vw / perCell));
+  const chunks = [];
+  for (let start = 0; start < n; start += maxPerRow) {
+    chunks.push({ start, end: Math.min(n, start + maxPerRow) });
+  }
+
+  let h = '';
+  for (const chunk of chunks) {
+    // Bonus row for this chunk
+    h += '<div class="bonus-row">';
+    for (let i = chunk.start; i < chunk.end; i++) {
+      const b = a.bonuses.find(x => x.position === i);
+      h += `<div class="bonus-slot">${b ? rBonusIcon(b) : ''}</div>`;
+      if (i < chunk.end - 1) h += '<div class="arrow"></div>';
+    }
+    h += '</div>';
+    // Cell row for this chunk
+    h += '<div class="cell-row">';
+    for (let i = chunk.start; i < chunk.end; i++) {
+      h += rCell(a, ai, i);
+      if (i < chunk.end - 1) h += `<span class="arrow" style="color:${a.color.border}">›</span>`;
+    }
+    h += '</div>';
+    // Show a continuation arrow between chunks
+    if (chunk.end < n) {
+      h += `<div style="text-align:center;color:${a.color.border};opacity:0.5;font-size:10px;margin:2px 0">↓ continues</div>`;
+    }
+  }
+  return h;
+}
+
+function rGrid(a, ai) {
+  const { rows, cols } = a.layout;
+  // bonuses above
+  let h = '<div class="bonus-row">';
+  for (let c = 0; c < cols; c++) {
+    const b = a.bonuses.find(x => { const cl = a.cells[x.position]; return cl && cl.col === c; });
+    h += `<div class="bonus-slot">${b ? rBonusIcon(b) : ''}</div>`;
+  }
+  h += '</div>';
+  h += `<div class="cell-grid" style="grid-template-columns:repeat(${cols},var(--cell))">`;
+  for (let r = 0; r < rows; r++)
+    for (let c = 0; c < cols; c++) {
+      const idx = a.cells.findIndex(cl => cl.row === r && cl.col === c);
+      h += idx >= 0 ? rCell(a, ai, idx) : '<div></div>';
+    }
+  h += '</div>';
+  if (a.scoring.type === ST.COLCOMP && a.scoring.colScores) {
+    h += '<div class="col-scores">';
+    for (let c = 0; c < cols; c++) {
+      let ok = true;
+      for (let r = 0; r < rows; r++) {
+        const idx = a.cells.findIndex(cl => cl.row === r && cl.col === c);
+        if (idx < 0 || state.areas[ai].values[idx] === null) { ok = false; break; }
+      }
+      h += `<div class="col-score ${ok?'complete':''}" style="color:${a.color.text}">${a.scoring.colScores[c]}</div>`;
+    }
+    h += '</div>';
+  }
+  return h;
+}
+
+function rCell(a, ai, ci) {
+  const cell = a.cells[ci], val = state.areas[ai].values[ci], ok = canAct(ai, ci);
+  let cls = 'cell', content = '', sty = `border-color:${a.color.border};`;
+
+  if (cell.preMarked) {
+    cls += ' checked';
+    sty += `background:${a.color.cOn};color:${a.color.cOnTx};`;
+  } else if (a.inputType === IT.CHECK) {
+    if (val === true) {
+      cls += ' checked';
+      sty += `background:${a.color.cOn};color:${a.color.cOnTx};`;
+    } else {
+      sty += `background:${a.color.cBg};color:${a.color.cTx};`;
+      if (!ok) cls += ' disabled';
+      if (cell.target != null) content = cell.target;
+      else if (cell.threshold) content = `≥${cell.threshold}`;
+    }
+  } else {
+    if (val !== null) {
+      cls += ' filled';
+      sty += `background:${a.color.cOn};color:${a.color.cOnTx};`;
+      content = val;
+    } else {
+      sty += `background:${a.color.cBg};color:${a.color.cTx};`;
+      if (!ok) cls += ' disabled';
+    }
+  }
+
+  let sub = '';
+  if (!cell.preMarked && val === null) {
+    if (cell.multiplier > 1) sub = `<span class="cell-sub">×${cell.multiplier}</span>`;
+    if (cell.negative) sub += `<span class="cell-top" style="color:red">−</span>`;
+    if (cell.oddEven) sub = `<span class="cell-sub">${cell.oddEven === 'odd' ? 'odd' : 'evn'}</span>`;
+  }
+  return `<div class="${cls}" style="${sty}" onclick="clickCell(${ai},${ci})">${content}${sub}</div>`;
+}
+
+function rBonusIcon(b) {
+  if (b.type === BT.REROLL) return '<span class="bonus-icon" style="background:#555;color:#fff">🔄</span>';
+  if (b.type === BT.PLUS1) return '<span class="bonus-icon" style="background:#555;color:#4f4">+1</span>';
+  if (b.type === BT.FOX) return '<span class="bonus-icon" style="color:#f44">🦊</span>';
+  if (b.type === BT.FREE) {
+    const tc = cfg.areas[b.targetArea]?.color;
+    return tc ? `<span class="bonus-icon" style="background:${tc.border};color:#fff">${tc.name[0]}</span>`
+              : '<span class="bonus-icon" style="background:#888;color:#fff">?</span>';
+  }
+  if (b.type === BT.EXTRA) return '<span class="bonus-icon" style="background:#888;color:#fff">+</span>';
+  return '';
+}
+
+function rScoring() {
+  const el = document.getElementById('scoring-footer');
+  let h = '';
+  const scores = cfg.areas.map((_, i) => areaScore(i));
+  cfg.areas.forEach((a, i) => {
+    h += `<div class="score-item"><div class="s-label">${a.color.name}</div><div class="s-value" style="color:${a.color.text}">${scores[i]}</div></div>`;
+    h += '<div class="score-op">+</div>';
+  });
+  const minS = scores.length ? Math.min(...scores) : 0;
+  const foxS = state.foxes * minS;
+  h += `<div class="score-item"><div class="s-label">🦊×${state.foxes}</div><div class="s-value" style="color:#f44">${foxS}</div></div>`;
+  const total = scores.reduce((s, v) => s + v, 0) + foxS;
+  h += `<div class="score-op">=</div>`;
+  h += `<div class="score-item score-total"><div class="s-label">Total</div><div class="s-value">${total}</div></div>`;
+  el.innerHTML = h;
+}
+
+function rPending() {
+  const el = document.getElementById('pending-toast');
+  const list = document.getElementById('pending-list');
+  if (!state.pending.length) { el.classList.remove('active'); return; }
+  el.classList.add('active');
+  list.innerHTML = state.pending.map((b, i) => {
+    if (b.targetArea != null) {
+      return `<div class="pending-item" style="cursor:pointer;text-decoration:underline" onclick="scrollToArea(${b.targetArea})">• ${b.label} ▸</div>`;
+    }
+    return `<div class="pending-item">• ${b.label}</div>`;
+  }).join('');
+}
+
+function scrollToArea(ai) {
+  const el = document.getElementById('area-' + ai);
+  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+// ================================================================
+// BALANCE ANALYSIS (debug)
+// ================================================================
+function analyzeBalance() {
+  if (!cfg) return '';
+  let t = 'Area     Recipe         Cells  Accept%  Max   Exp   Bonus\n';
+  t += '─'.repeat(58) + '\n';
+  for (const a of cfg.areas) {
+    const n = a.cells.length;
+    let acc = 1.0;
+    if (a.constraints.includes(CT.MIN)) {
+      const avg = a.cells.reduce((s,c) => s + (c.threshold||1), 0) / n;
+      acc = (7 - avg) / 6;
+    }
+    if (a.constraints.includes(CT.ASC) || a.constraints.includes(CT.DESC)) acc *= 0.65;
+    if (a.constraints.includes(CT.ODDEVEN)) acc *= 0.5;
+    if (a.constraints.includes(CT.EXACT)) {
+      const tgts = a.cells.filter(c => c.target != null).map(c => c.target);
+      if (tgts.length) {
+        const w = [0,0,1,2,3,4,5,6,5,4,3,2,1];
+        const perCell = tgts.reduce((s,t) => s + (w[t]||0), 0) / tgts.length / 36;
+        const choiceFactor = Math.min(3.0, 1 + Math.log(tgts.length) * 0.5);
+        acc = perCell * choiceFactor;
+      }
+    }
+    let max = 0;
+    if (a.scoring.type === ST.LOOKUP && a.scoring.table) max = a.scoring.table[a.scoring.table.length-1] || 0;
+    else if (a.scoring.type === ST.SUM) max = n * 6;
+    else if (a.scoring.type === ST.WSUM) max = a.cells.reduce((s,c) => s + 6*(c.multiplier||1)*(c.negative?-1:1), 0);
+    else if (a.scoring.type === ST.COLCOMP && a.scoring.colScores) max = a.scoring.colScores.reduce((s,v) => s+v, 0);
+    const exp = Math.round(max * Math.min(1, acc*1.5) * 0.6);
+    t += `${a.color.name.padEnd(9)}${a.recipeName.padEnd(15)}${(''+n).padEnd(7)}${(Math.round(acc*100)+'%').padEnd(9)}${(''+max).padEnd(6)}${(''+exp).padEnd(6)}${a.bonuses.length}\n`;
+  }
+  return t;
+}
+
+let balVis = false;
+function toggleBalance() {
+  balVis = !balVis;
+  const el = document.getElementById('balance-info');
+  if (balVis) { el.textContent = analyzeBalance(); el.classList.add('visible'); }
+  else el.classList.remove('visible');
+}
+
+// ================================================================
+// PERSISTENCE
+// ================================================================
+const HISTORY_KEY = 'clever-seed-history';
+const HISTORY_MAX = 5;
+
+function persist() {
+  try { localStorage.setItem('clever-gen', JSON.stringify({ config: cfg, state })); } catch(e) {}
+}
+
+function loadPersisted() {
+  try {
+    const d = JSON.parse(localStorage.getItem('clever-gen'));
+    if (d && d.config && d.state) { cfg = d.config; state = d.state; return true; }
+  } catch(e) {}
+  return false;
+}
+
+function getSeedHistory() {
+  try { return JSON.parse(localStorage.getItem(HISTORY_KEY)) || []; }
+  catch(e) { return []; }
+}
+
+function pushSeedHistory(seed) {
+  const list = getSeedHistory().filter(s => s !== seed);
+  list.unshift(seed);
+  if (list.length > HISTORY_MAX) list.length = HISTORY_MAX;
+  try { localStorage.setItem(HISTORY_KEY, JSON.stringify(list)); } catch(e) {}
+  renderSeedHistory(seed);
+}
+
+function renderSeedHistory(currentSeed) {
+  const sel = document.getElementById('seed-history');
+  const list = getSeedHistory();
+  if (!list.length) { sel.setAttribute('data-empty', ''); sel.innerHTML = ''; return; }
+  sel.removeAttribute('data-empty');
+  sel.innerHTML = '<option value="" disabled>Recent</option>' +
+    list.map(s => {
+      const label = s.toString(36);
+      const selected = s === currentSeed ? ' selected' : '';
+      return `<option value="${s}"${selected}>${label}</option>`;
+    }).join('');
+}
+
+function loadFromHistory(val) {
+  if (!val) return;
+  applySeed(Number(val));
+}
+
+// ================================================================
+// URL SEED SHARING
+// ================================================================
+function seedFromURL() {
+  const h = location.hash.slice(1);
+  if (h) return parseInt(h, 36) || hashString(h);
+  return null;
+}
+
+function seedToURL(seed) {
+  return '#' + seed.toString(36);
+}
+
+function doShare() {
+  if (!cfg) return;
+  const seedStr = cfg.seed.toString(36);
+  const toast = document.getElementById('share-toast');
+
+  // Try native share first (mobile), then clipboard, then fallback prompt
+  const url = location.href.split('#')[0] + seedToURL(cfg.seed);
+
+  if (navigator.share) {
+    navigator.share({ title: 'Clever Sheets', text: `Seed: ${seedStr}`, url }).catch(() => {});
+    return;
+  }
+
+  if (navigator.clipboard && location.protocol !== 'file:') {
+    navigator.clipboard.writeText(url).then(() => {
+      toast.textContent = 'Link copied!';
+      toast.classList.add('show');
+      setTimeout(() => toast.classList.remove('show'), 1500);
+    }).catch(() => fallbackShare(seedStr));
+    return;
+  }
+
+  fallbackShare(seedStr);
+}
+
+function fallbackShare(seedStr) {
+  // Works everywhere including file:// — just show the seed to share verbally/manually
+  const toast = document.getElementById('share-toast');
+  toast.textContent = `Seed: ${seedStr}`;
+  toast.classList.add('show');
+  setTimeout(() => toast.classList.remove('show'), 3000);
+  // Also select the seed input for easy copying
+  const inp = document.getElementById('seed-input');
+  inp.value = seedStr;
+  inp.select();
+}
+
+// ================================================================
+// MAIN ACTIONS
+// ================================================================
+function doGenerate() {
+  const inp = document.getElementById('seed-input').value.trim();
+  let seed;
+  if (inp) seed = hashString(inp);
+  else seed = Math.floor(Math.random() * 2147483647);
+  applySeed(seed);
+}
+
+function applySeed(seed) {
+  cfg = generateSheet(seed);
+  state = initState(cfg);
+  hist = [];
+  history.replaceState(null, '', seedToURL(seed));
+  document.getElementById('seed-display').textContent = `#${seed.toString(36)}`;
+  document.getElementById('seed-input').value = '';
+  render();
+  persist();
+  pushSeedHistory(seed);
+}
+
+function resetPlay() {
+  if (!cfg) return;
+  if (!confirm('Reset all progress on this sheet?')) return;
+  state = initState(cfg);
+  hist = [];
+  render();
+  persist();
+}
+
+// ================================================================
+// SERVICE WORKER REGISTRATION
+// ================================================================
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+
+// ================================================================
+// INIT
+// ================================================================
+(function init() {
+  const urlSeed = seedFromURL();
+  if (urlSeed) {
+    // If we already have persisted state for this exact seed, restore it
+    // instead of regenerating (which would wipe play progress).
+    // This fixes the bug where opening a shared link — or reloading a
+    // page that has a seed hash — destroys all entered values.
+    if (loadPersisted() && cfg && cfg.seed === urlSeed) {
+      document.getElementById('seed-display').textContent = `#${cfg.seed.toString(36)}`;
+      render();
+      renderSeedHistory(cfg.seed);
+    } else {
+      applySeed(urlSeed);
+    }
+  } else if (loadPersisted()) {
+    document.getElementById('seed-display').textContent = `#${cfg.seed.toString(36)}`;
+    render();
+    renderSeedHistory(cfg.seed);
+  } else {
+    doGenerate();
+  }
+  // Re-render on resize/rotate so row wrapping recalculates
+  let resizeTimer;
+  window.addEventListener('resize', () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(render, 150);
+  });
+})();
+</script>
+</body>
+</html>
