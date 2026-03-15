@@ -550,15 +550,18 @@ const BT = { REROLL: 'reroll', PLUS1: 'plus1', FOX: 'fox', FREE: 'free', EXTRA: 
 // ================================================================
 // COLORS
 // ================================================================
+// Each color is permanently associated with a recipe type.
+// Players expect same color = same rules across different seeds.
+// The 'recipe' field is the index into the RECIPES array.
 const COLORS = [
-  { name:'Yellow', bg:'#8a7d00', border:'#c8b400', text:'#ff0',  cBg:'#fff', cTx:'#333', cOn:'#c8b400', cOnTx:'#fff' },
-  { name:'Blue',   bg:'#0d3f73', border:'#1a6fc4', text:'#4af',  cBg:'#fff', cTx:'#333', cOn:'#1a6fc4', cOnTx:'#fff' },
-  { name:'Green',  bg:'#1a5c1a', border:'#2d8a2d', text:'#4c4',  cBg:'#fff', cTx:'#333', cOn:'#2d8a2d', cOnTx:'#fff' },
-  { name:'Orange', bg:'#8a4a06', border:'#d4710a', text:'#f80',  cBg:'#fff', cTx:'#333', cOn:'#d4710a', cOnTx:'#fff' },
-  { name:'Purple', bg:'#4a1a54', border:'#7b2d8a', text:'#c6f',  cBg:'#fff', cTx:'#333', cOn:'#7b2d8a', cOnTx:'#fff' },
-  { name:'Red',    bg:'#6a1a1a', border:'#c43030', text:'#f66',  cBg:'#fff', cTx:'#333', cOn:'#c43030', cOnTx:'#fff' },
-  { name:'Teal',   bg:'#1a5454', border:'#2d8a8a', text:'#4cc',  cBg:'#fff', cTx:'#333', cOn:'#2d8a8a', cOnTx:'#fff' },
-  { name:'Pink',   bg:'#5a1a4a', border:'#b44090', text:'#f8a',  cBg:'#fff', cTx:'#333', cOn:'#b44090', cOnTx:'#fff' },
+  { name:'Yellow', recipe:'threshold',   bg:'#8a7d00', border:'#c8b400', text:'#ff0',  cBg:'#fff', cTx:'#333', cOn:'#c8b400', cOnTx:'#fff' },
+  { name:'Blue',   recipe:'odd_even',    bg:'#0d3f73', border:'#1a6fc4', text:'#4af',  cBg:'#fff', cTx:'#333', cOn:'#1a6fc4', cOnTx:'#fff' },
+  { name:'Green',  recipe:'column_grid', bg:'#1a5c1a', border:'#2d8a2d', text:'#4c4',  cBg:'#fff', cTx:'#333', cOn:'#2d8a2d', cOnTx:'#fff' },
+  { name:'Orange', recipe:'weighted',    bg:'#8a4a06', border:'#d4710a', text:'#f80',  cBg:'#fff', cTx:'#333', cOn:'#d4710a', cOnTx:'#fff' },
+  { name:'Purple', recipe:'ascending',   bg:'#4a1a54', border:'#7b2d8a', text:'#c6f',  cBg:'#fff', cTx:'#333', cOn:'#7b2d8a', cOnTx:'#fff' },
+  { name:'Red',    recipe:'target_grid', bg:'#6a1a1a', border:'#c43030', text:'#f66',  cBg:'#fff', cTx:'#333', cOn:'#c43030', cOnTx:'#fff' },
+  { name:'Teal',   recipe:'simple_sum',  bg:'#1a5454', border:'#2d8a8a', text:'#4cc',  cBg:'#fff', cTx:'#333', cOn:'#2d8a8a', cOnTx:'#fff' },
+  { name:'Pink',   recipe:'descending',  bg:'#5a1a4a', border:'#b44090', text:'#f8a',  cBg:'#fff', cTx:'#333', cOn:'#b44090', cOnTx:'#fff' },
 ];
 
 // ================================================================
@@ -900,8 +903,7 @@ function generateSheet(seed) {
     areaTargets.push(Math.round(baseTarget * variance));
   }
 
-  // 2. Pick unique recipes and colors
-  const usedR = new Set();
+  // 2. Pick 5 unique colors (each color carries its own fixed recipe)
   const avail = [...Array(COLORS.length).keys()];
   const colorIdx = [];
   for (let i = 0; i < N; i++) {
@@ -911,12 +913,8 @@ function generateSheet(seed) {
 
   const areas = [];
   for (let i = 0; i < N; i++) {
-    let ri, att = 0;
-    do { ri = Math.floor(rng() * RECIPES.length); att++; }
-    while (usedR.has(ri) && att < 20);
-    usedR.add(ri);
-
-    const recipe = RECIPES[ri];
+    const color = COLORS[colorIdx[i]];
+    const recipe = RECIPES.find(r => r.name === color.recipe);
     const n = recipe.range[0] + Math.floor(rng() * (recipe.range[1] - recipe.range[0] + 1));
     const g = recipe.gen(rng, n);
 
@@ -947,7 +945,7 @@ function generateSheet(seed) {
     const scoring = genScoring(rng, recipe.st, g.cells, layout, maxBudget);
 
     areas.push({
-      id: i, color: COLORS[colorIdx[i]], recipeName: recipe.name,
+      id: i, color, recipeName: recipe.name,
       inputType: recipe.it, layout,
       constraints: recipe.cons, scoring,
       cells: g.cells, bonuses: [], // filled by genBonuses below

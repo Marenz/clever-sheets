@@ -67,7 +67,18 @@ Update the `CACHE` version string in `sw.js` when deploying changes.
 
 ### Colors (8 available, 5 randomly chosen per sheet)
 
-Yellow, Blue, Green, Orange, Purple, Red, Teal, Pink
+Each color has a fixed recipe association (same color = same rules every game):
+
+| Color | Recipe |
+|-------|--------|
+| Yellow | threshold |
+| Blue | odd_even |
+| Green | column_grid |
+| Orange | weighted |
+| Purple | ascending |
+| Red | target_grid |
+| Teal | simple_sum |
+| Pink | descending |
 
 ### Recipe Types
 
