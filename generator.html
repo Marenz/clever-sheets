@@ -982,7 +982,9 @@ function initState(c) {
 function snap() {
   hist.push(JSON.stringify(state));
   if (hist.length > 50) hist.shift();
-  persist();
+  // Note: persist() is NOT called here — snap() records the pre-mutation
+  // state for undo. The actual persist happens in render() after the
+  // mutation is applied.
 }
 
 function undo() {
@@ -1185,6 +1187,7 @@ function render() {
   rAreas();
   rScoring();
   rPending();
+  persist();
 }
 
 function rResources() {
