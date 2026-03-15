@@ -1,4 +1,4 @@
-const CACHE = 'clever-v2';
+const CACHE = 'clever-v3';
 const ASSETS = [
   './generator.html',
   './manifest.json',

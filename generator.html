@@ -139,6 +139,22 @@ body {
   flex: 1;
   min-width: 100px;
 }
+.area-rule-hint.hidden { display: none; }
+.hint-toggle {
+  background: none;
+  border: 1px solid rgba(255,255,255,0.3);
+  color: rgba(255,255,255,0.6);
+  border-radius: 50%;
+  width: 20px; height: 20px;
+  font-size: 11px;
+  line-height: 18px;
+  text-align: center;
+  cursor: pointer;
+  padding: 0;
+  flex-shrink: 0;
+  touch-action: manipulation;
+}
+.hint-toggle:hover { border-color: rgba(255,255,255,0.6); }
 .area-score {
   font-size: 22px;
   font-weight: 800;
@@ -492,6 +508,7 @@ body {
   <button class="btn-generate" onclick="doGenerate()">New</button>
   <button class="btn-share" onclick="doShare()">Share</button>
   <button class="btn-secondary" onclick="undo()">Undo</button>
+  <button class="btn-secondary" onclick="toggleAllHints()" id="btn-hints">Rules</button>
   <button class="btn-danger" onclick="resetPlay()">Reset</button>
   <span class="seed-display" id="seed-display"></span>
 </div>
@@ -967,6 +984,31 @@ function generateSheet(seed) {
 // ================================================================
 let cfg = null, state = null, hist = [];
 
+// Hint visibility: per-area toggle + global toggle
+// Persisted separately from game state (UI preference, not game data)
+const HINT_KEY = 'clever-hints';
+let hintVisible = {}; // { 0: true, 1: false, ... } per area index
+try { hintVisible = JSON.parse(localStorage.getItem(HINT_KEY)) || {}; } catch(e) {}
+
+function persistHints() {
+  try { localStorage.setItem(HINT_KEY, JSON.stringify(hintVisible)); } catch(e) {}
+}
+
+function toggleHint(ai) {
+  hintVisible[ai] = hintVisible[ai] === false; // toggle; default is visible
+  const el = document.getElementById('hint-' + ai);
+  if (el) el.classList.toggle('hidden', !hintVisible[ai]);
+  persistHints();
+}
+
+function toggleAllHints() {
+  // If any hint is visible, hide all; otherwise show all
+  const anyVisible = cfg.areas.some((_, i) => hintVisible[i] !== false);
+  for (let i = 0; i < cfg.areas.length; i++) hintVisible[i] = !anyVisible;
+  persistHints();
+  render();
+}
+
 function initState(c) {
   return {
     areas: c.areas.map(a => ({
@@ -1216,7 +1258,9 @@ function rAreas() {
     h += `<div class="area-section" id="area-${ai}" style="border-color:${a.color.border};background:${a.color.bg};${glow}">`;
     h += `<div class="area-header">`;
     h += `<span class="area-name" style="color:${a.color.text}">${a.color.name}${freeLabel}</span>`;
-    h += `<span class="area-rule-hint">${a.ruleHint}</span>`;
+    h += `<button class="hint-toggle" onclick="toggleHint(${ai})" title="Toggle rules">?</button>`;
+    const vis = hintVisible[ai] !== false; // visible by default
+    h += `<span class="area-rule-hint${vis ? '' : ' hidden'}" id="hint-${ai}">${a.ruleHint}</span>`;
     h += `<span class="area-score" style="color:${a.color.text}">${sc}</span></div>`;
     h += a.layout.type === LT.GRID ? rGrid(a, ai) : rLinear(a, ai);
     h += '</div>';
