@@ -1,7 +1,7 @@
 {
   "name": "Clever Sheets",
   "short_name": "Clever",
-  "description": "Procedurally generated score sheets inspired by Ganz Schön Clever",
+  "description": "Procedurally generated score sheets for roll-and-write dice games",
   "start_url": "./generator.html",
   "display": "standalone",
   "background_color": "#1a1a2e",

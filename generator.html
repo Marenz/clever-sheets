@@ -484,6 +484,102 @@ body {
 .share-toast.show { opacity: 1; }
 
 /* ============================================================
+   RULES MODAL — full-screen overlay with scrollable content
+   ============================================================ */
+.rules-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.75);
+  z-index: 1500;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.rules-overlay.active { display: block; }
+.rules-content {
+  background: var(--surface);
+  color: var(--text);
+  max-width: 640px;
+  margin: 0 auto;
+  min-height: 100%;
+  padding: 20px 16px 40px;
+  line-height: 1.55;
+  font-size: 14px;
+}
+.rules-content h2 {
+  color: #fff;
+  font-size: 22px;
+  margin: 0 0 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.rules-close {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 6px 14px;
+  border-radius: 6px;
+  font-size: 14px;
+  cursor: pointer;
+  min-height: 36px;
+}
+.rules-content h3 {
+  color: var(--accent);
+  font-size: 16px;
+  margin: 20px 0 8px;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 4px;
+}
+.rules-content h4 {
+  font-size: 14px;
+  color: #ccc;
+  margin: 14px 0 4px;
+}
+.rules-content p, .rules-content li {
+  color: var(--text-dim);
+  margin: 6px 0;
+}
+.rules-content ul, .rules-content ol {
+  padding-left: 20px;
+  margin: 6px 0;
+}
+.rules-content .example {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 10px 12px;
+  margin: 8px 0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.rules-content .example strong { color: #fff; }
+.rules-content .color-tag {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 4px;
+  font-weight: 700;
+  font-size: 12px;
+  vertical-align: middle;
+}
+.rules-toc {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 10px 14px;
+  margin-bottom: 16px;
+}
+.rules-toc a {
+  color: var(--accent);
+  text-decoration: none;
+  display: block;
+  padding: 3px 0;
+  font-size: 13px;
+  cursor: pointer;
+}
+.rules-toc a:hover { text-decoration: underline; }
+
+/* ============================================================
    DESKTOP TWEAKS (bigger screens get more room)
    ============================================================ */
 @media (min-width: 600px) {
@@ -497,6 +593,7 @@ body {
     margin-bottom: 10vh;
   }
   .input-overlay { align-items: center; }
+  .rules-content { padding: 32px 28px 48px; }
 }
 </style>
 </head>
@@ -509,6 +606,7 @@ body {
   <button class="btn-share" onclick="doShare()">Share</button>
   <button class="btn-secondary" onclick="undo()">Undo</button>
   <button class="btn-secondary" onclick="toggleAllHints()" id="btn-hints">Rules</button>
+  <button class="btn-secondary" onclick="showRules()">How to Play</button>
   <button class="btn-danger" onclick="resetPlay()">Reset</button>
   <span class="seed-display" id="seed-display"></span>
 </div>
@@ -529,6 +627,236 @@ body {
 </div>
 
 <div class="share-toast" id="share-toast">Link copied!</div>
+
+<div class="rules-overlay" id="rules-overlay" onclick="if(event.target===this)hideRules()">
+  <div class="rules-content">
+    <h2>How to Play <button class="rules-close" onclick="hideRules()">Close</button></h2>
+
+    <div class="rules-toc">
+      <strong style="color:#fff;font-size:13px">Contents</strong>
+      <a href="#r-overview">Overview</a>
+      <a href="#r-round">Round Structure</a>
+      <a href="#r-active">Active Player's Turn</a>
+      <a href="#r-passive">Passive Players — The Silver Platter</a>
+      <a href="#r-dice">Choosing &amp; Using Dice</a>
+      <a href="#r-two-dice">Two-Dice Areas (Target Grid)</a>
+      <a href="#r-areas">Area Types</a>
+      <a href="#r-resources">Rerolls &amp; +1s</a>
+      <a href="#r-bonuses">Bonuses &amp; Cascades</a>
+      <a href="#r-foxes">Foxes</a>
+      <a href="#r-scoring">Final Scoring</a>
+      <a href="#r-app">Using This App</a>
+    </div>
+
+    <h3 id="r-overview">Overview</h3>
+    <p>
+      This is a <em>roll-and-write</em> dice game for 1–4 players.
+      Each player has a score sheet with 5 colored areas. On your turn you roll 6 dice and
+      choose which to use — but every die you <strong>don't</strong> pick becomes available
+      to your opponents. The goal is to fill in your sheet strategically to maximize your
+      total score across all areas plus fox bonuses.
+    </p>
+    <p>
+      This app generates <strong>randomized sheets from a seed</strong>, so the layout and
+      scoring change every game, but the core rules stay the same.
+    </p>
+
+    <h3 id="r-round">Round Structure</h3>
+    <p>
+      A full game lasts <strong>4–6 rounds</strong> (agree before starting, or use the
+      standard 4 rounds for 2–4 players, 6 rounds solo). In each round, every player
+      takes one turn as the <strong>active player</strong>.
+    </p>
+    <ol>
+      <li>The active player rolls all 6 dice and takes their turn (up to 3 rolls).</li>
+      <li>After the active player finishes, all other players use the <strong>silver platter</strong> (see below).</li>
+      <li>Pass the dice to the next player clockwise.</li>
+    </ol>
+
+    <h3 id="r-active">Active Player's Turn</h3>
+    <p>Your turn has <strong>up to 3 rolls</strong>:</p>
+    <ol>
+      <li><strong>Roll all 6 dice.</strong></li>
+      <li><strong>Choose exactly 1 die</strong> and use its value to fill in a cell on your sheet. Place the chosen die on your sheet.</li>
+      <li><strong>Set aside all dice showing a lower value</strong> than your chosen die — these dice are removed from play for the rest of your turn. They go onto the <strong>silver platter</strong>.</li>
+      <li><strong>Roll the remaining dice</strong> (those not chosen and not set aside).</li>
+      <li>Again <strong>choose 1 die</strong>, set aside lower dice, and so on.</li>
+      <li>After your <strong>3rd choice</strong> (or if you run out of dice), your turn ends.</li>
+    </ol>
+
+    <div class="example">
+      <strong>Example:</strong> You roll 1, 2, 3, 4, 5, 6. You pick the <strong>4</strong>.
+      The 1, 2, and 3 (all lower than 4) go to the silver platter. You re-roll the remaining
+      2 dice (the 5 and 6 were higher, so they stay). Next roll you get 3, 5 — you pick the 5.
+      The 3 goes to the platter. You roll the last die for your third pick.
+    </div>
+
+    <p><strong>Key rule:</strong> You may always choose to <strong>not</strong> use a die
+    (skip it) if you can't or don't want to place it. But you still set aside lower dice and
+    continue rolling. You always make exactly 3 rolls per turn (unless you run out of dice).</p>
+
+    <h3 id="r-passive">Passive Players — The Silver Platter</h3>
+    <p>
+      After the active player finishes all 3 rolls, look at the <strong>silver platter</strong>
+      — all the dice that were set aside during the turn (because they were lower than a chosen die).
+    </p>
+    <ol>
+      <li>Each passive player picks <strong>exactly 1 die</strong> from the silver platter.</li>
+      <li>Use that die's value to fill in a cell on your own sheet, following the normal area rules.</li>
+      <li>You may choose not to use the die if none of the values are helpful.</li>
+    </ol>
+    <p>
+      The silver platter keeps the game engaging even when it's not your turn —
+      you're always watching what dice get set aside.
+    </p>
+
+    <h3 id="r-dice">Choosing &amp; Using Dice</h3>
+    <p>When you pick a die, its value must be entered into one of the 5 areas on your sheet.
+    Each area has its own color and rules for what values it accepts:</p>
+    <ul>
+      <li><strong>Check areas</strong> (marked with ✓): You don't write the die value —
+          you just check off a cell if your die meets the requirement.</li>
+      <li><strong>Write areas</strong> (numbered cells): You write the actual die value
+          into the next available cell.</li>
+    </ul>
+    <p>The die you pick doesn't have to match the area's color. Any die can be used in any area,
+    as long as the value satisfies that area's constraints.</p>
+
+    <h3 id="r-two-dice">Two-Dice Areas (Target Grid)</h3>
+    <p>
+      Some areas (like the <span class="color-tag" style="background:#c43030;color:#fff">Red</span>
+      target grid) require <strong>two dice whose values add up to a target number</strong>.
+    </p>
+
+    <h4>How two-dice cells work</h4>
+    <ol>
+      <li>Each cell shows a <strong>target number</strong> (e.g. 7, 10, 4).</li>
+      <li>To check off that cell, you need <strong>two dice</strong> from your current roll
+          whose values <strong>sum to exactly that target</strong>.</li>
+      <li>You use <strong>both dice at once</strong> — this counts as <strong>one</strong> of
+          your 3 picks for the turn (you pick the pair together).</li>
+      <li>You can check off <strong>any</strong> cell in the grid — there's no left-to-right
+          or row order. Pick whichever target you can hit.</li>
+    </ol>
+
+    <div class="example">
+      <strong>Example:</strong> You rolled 2, 3, 4, 5, 5, 6. The grid has cells showing 7, 9, and 11.<br>
+      — You could use <strong>3+4=7</strong> to check the 7-cell.<br>
+      — Or use <strong>4+5=9</strong> to check the 9-cell.<br>
+      — Or use <strong>5+6=11</strong> to check the 11-cell.<br>
+      You pick one pair. Both dice are used up (and any dice lower than the <em>higher</em> die in
+      the pair go to the silver platter, as usual).
+    </div>
+
+    <h4>Two-dice on the silver platter</h4>
+    <p>
+      As a passive player, you still only get <strong>one pick</strong> from the platter.
+      But if the platter has enough dice, you may pick <strong>two dice that sum to a target</strong>
+      to check off a cell in a two-dice area. This is one of the reasons you watch the platter
+      carefully — sometimes two low dice that nobody wanted combine perfectly for you.
+    </p>
+
+    <h4>Pre-marked cells</h4>
+    <p>Some cells in the grid are pre-marked with ✗ — these are already filled for you at the
+    start of the game. They count toward column/row completion and scoring without you needing to do anything.</p>
+
+    <h3 id="r-areas">Area Types</h3>
+    <p>Each color on your sheet follows one of these rule sets. The color tells you which recipe it uses — same color always means same rules.</p>
+
+    <h4><span class="color-tag" style="background:#c8b400;color:#333">Yellow</span> — Threshold (Check)</h4>
+    <p>Cells show a minimum value. Check cells left-to-right; your die must show ≥ the threshold.
+    You can only check the <em>next</em> unchecked cell.</p>
+
+    <h4><span class="color-tag" style="background:#1a6fc4;color:#fff">Blue</span> — Odd/Even (Write)</h4>
+    <p>Cells alternate between needing an odd or even value. Write values left-to-right.
+    Each cell shows whether it needs odd or even.</p>
+
+    <h4><span class="color-tag" style="background:#2d8a2d;color:#fff">Green</span> — Column Grid (Write)</h4>
+    <p>A grid where you write die values row by row (left-to-right within each row).
+    You score points for each fully completed <em>column</em> — point values are shown below each column.</p>
+
+    <h4><span class="color-tag" style="background:#d4710a;color:#fff">Orange</span> — Weighted (Write)</h4>
+    <p>Write values left-to-right. Each cell has a multiplier (×1, ×2, ×3).
+    Your score = sum of (value × multiplier). Some cells are negative and subtract from your score.</p>
+
+    <h4><span class="color-tag" style="background:#7b2d8a;color:#fff">Purple</span> — Ascending (Write)</h4>
+    <p>Write values left-to-right. Each value must be <em>higher</em> than the previous one.
+    Writing a <strong>6</strong> resets the sequence — the next cell can be anything.</p>
+
+    <h4><span class="color-tag" style="background:#c43030;color:#fff">Red</span> — Target Grid (Check)</h4>
+    <p>A grid of target numbers. Check any cell in any order by using <strong>two dice
+    that sum to the target</strong>. See the "Two-Dice Areas" section above for full details.</p>
+
+    <h4><span class="color-tag" style="background:#2d8a8a;color:#fff">Teal</span> — Simple Sum (Write)</h4>
+    <p>Write any die value left-to-right. Your score is the simple sum of all entered values.
+    Higher dice = more points, no tricks.</p>
+
+    <h4><span class="color-tag" style="background:#b44090;color:#fff">Pink</span> — Descending (Write)</h4>
+    <p>Write values left-to-right. Each value must be <em>lower</em> than the previous one.
+    Writing a <strong>1</strong> resets the sequence — the next cell can be anything.</p>
+
+    <h3 id="r-resources">Rerolls &amp; +1s</h3>
+    <p>At the top of your sheet you'll see two resource tracks:</p>
+
+    <h4>🔄 Rerolls</h4>
+    <p>Spend a reroll to <strong>re-roll all your remaining dice</strong> (those not already chosen
+    or set aside). You can reroll at any point during your turn before making a pick. Each reroll
+    token can only be used once — cross it off when used. Some bonuses restore spent rerolls.</p>
+
+    <h4><span style="color:var(--success)">+1</span> Tokens</h4>
+    <p>Spend a +1 to <strong>increase or decrease any one die by exactly 1</strong> (e.g. turn a 3
+    into a 4, or a 5 into a 4). A 6 can become a 5 (but not a 7), and a 1 can become a 2 (but not a 0).
+    Use these to hit tricky thresholds or keep an ascending/descending sequence alive.</p>
+
+    <h3 id="r-bonuses">Bonuses &amp; Cascades</h3>
+    <p>Many cells have a <strong>bonus icon</strong> attached. When you fill that cell, the bonus
+    triggers immediately:</p>
+    <ul>
+      <li><strong>🔄 Reroll</strong> — Recover one spent reroll token.</li>
+      <li><strong>+1</strong> — Recover one spent +1 token.</li>
+      <li><strong>🦊 Fox</strong> — Gain a fox (see scoring below).</li>
+      <li><strong>Free [Color]</strong> — Immediately fill one cell in the named area for free,
+          ignoring all constraints. You pick the die value (1–6). This is very powerful.</li>
+      <li><strong>Extra Turn</strong> — Take an additional action on your turn.</li>
+    </ul>
+    <p><strong>Cascading:</strong> A bonus can trigger another bonus! If a free entry fills a cell that also
+    has a bonus, that bonus fires too. Chains of 2–3 bonuses are common and very satisfying. The
+    app shows pending bonuses in a bar at the bottom of the screen.</p>
+
+    <h3 id="r-foxes">Foxes 🦊</h3>
+    <p>Foxes are a catch-up / balancing mechanic. At the end of the game:</p>
+    <div class="example">
+      <strong>Fox score</strong> = number of foxes × your <strong>lowest</strong> area score
+    </div>
+    <p>This rewards balanced play — there's no point having one amazing area and one terrible one,
+    because foxes multiply your worst score. Try to keep all areas roughly even.</p>
+
+    <h3 id="r-scoring">Final Scoring</h3>
+    <ol>
+      <li>Score each of the 5 areas individually (rules vary by area type — see the lookup
+          table, sum, weighted sum, or column completion scoring described in each area's rules).</li>
+      <li>Add the fox bonus: foxes × lowest area score.</li>
+      <li>Sum everything for your final total.</li>
+    </ol>
+    <p>A typical good score is around 200–250 points. Over 300 is excellent.</p>
+
+    <h3 id="r-app">Using This App</h3>
+    <ul>
+      <li><strong>Tap a cell</strong> to fill it in. The app enforces the area's rules automatically.</li>
+      <li><strong>Undo</strong> reverses your last action (up to 50 steps).</li>
+      <li><strong>Rules / Hide rules</strong> toggles the per-area rule hints inline on the sheet.</li>
+      <li><strong>New</strong> generates a fresh random sheet.</li>
+      <li><strong>Share</strong> copies a seed link — anyone with the link gets the exact same sheet.</li>
+      <li><strong>Reset</strong> clears all your entries but keeps the same sheet layout.</li>
+      <li>Enter a <strong>seed</strong> in the text box and press New to generate a specific sheet.</li>
+      <li>The reroll/+1 circles at the top are clickable — tap to mark them as used or restore them.</li>
+    </ul>
+
+    <p style="text-align:center;margin-top:24px;color:var(--text-dim);font-size:12px;">
+      Inspired by popular roll-and-write dice games.
+    </p>
+  </div>
+</div>
 
 <script>
 // ================================================================
@@ -911,7 +1239,7 @@ function generateSheet(seed) {
   const N = 5;
 
   // 1. Pick target expected score per area
-  //    Total game score in GSC is ~200-350. With 5 areas that's ~40-70 each.
+   //    Total game score is typically ~200-350. With 5 areas that's ~40-70 each.
   //    We pick a target and add ±15% variance for interest.
   const baseTarget = 55 + Math.floor(rng() * 20); // 55-74
   const areaTargets = [];
@@ -1136,6 +1464,30 @@ function firebonus(b) {
 }
 
 function dismissBonuses() { state.pending = []; render(); persist(); }
+
+// ================================================================
+// RULES MODAL
+// ================================================================
+function showRules() {
+  const ov = document.getElementById('rules-overlay');
+  ov.classList.add('active');
+  ov.scrollTop = 0;
+  // TOC links: scroll within overlay, don't touch URL hash (used for seeds)
+  ov.querySelectorAll('.rules-toc a').forEach(a => {
+    a.onclick = e => {
+      e.preventDefault();
+      const target = document.getElementById(a.getAttribute('href').slice(1));
+      if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+  });
+  // Close on Escape
+  document.addEventListener('keydown', rulesEsc);
+}
+function hideRules() {
+  document.getElementById('rules-overlay').classList.remove('active');
+  document.removeEventListener('keydown', rulesEsc);
+}
+function rulesEsc(e) { if (e.key === 'Escape') hideRules(); }
 
 // ================================================================
 // INPUT DIALOG
